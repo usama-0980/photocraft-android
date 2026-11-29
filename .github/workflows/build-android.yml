@@ -3,7 +3,6 @@ name: Build PhotoCraft Android APK
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -37,16 +36,12 @@ jobs:
         with:
           toolchain: "1.100.0"
           components: clippy
+          targets: aarch64-linux-android
 
       - name: Cache Cargo registry & target
         uses: Swatinem/rust-cache@v2
         with:
           key: host-checks
-
-      - name: Install Linux audio/font headers if required by host checks
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
 
       - name: Run unit tests on Android-adapted crates
         run: |
@@ -54,9 +49,9 @@ jobs:
           cargo test -p photocraft-engine-core --lib memory
           cargo test -p photocraft-raster --lib memory::system
 
-      - name: Check & clippy photocraft-ui-egui (forbid unsafe & strict lints)
+      - name: Clippy photocraft-ui-egui (Android target, forbid unsafe & strict lints)
         run: |
-          cargo clippy -p photocraft-ui-egui --lib -- -D warnings
+          cargo clippy -p photocraft-ui-egui --lib --target aarch64-linux-android -- -D warnings
 
   android-apk:
     name: Build arm64-v8a APK
@@ -66,19 +61,20 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK 27 & build-tools
+      - name: Set up Android NDK 27 & build-tools
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKMANAGER="$(ls -1 "$SDK"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n1)"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Install host build tools & Pillow
         run: |
