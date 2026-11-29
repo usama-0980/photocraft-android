@@ -1,0 +1,146 @@
+name: Build PhotoCraft Android APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Build mode (release or debug)
+        required: true
+        default: release
+        type: choice
+        options:
+          - release
+          - debug
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  host-checks:
+    name: Host unit tests & lint check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          components: clippy
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: host-checks
+
+      - name: Install Linux audio/font headers if required by host checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfontconfig1-dev pkg-config
+
+      - name: Run unit tests on Android-adapted crates
+        run: |
+          cargo test -p photocraft-tablet
+          cargo test -p photocraft-engine-core --lib memory
+          cargo test -p photocraft-raster --lib memory::system
+
+      - name: Check & clippy photocraft-ui-egui (forbid unsafe & strict lints)
+        run: |
+          cargo clippy -p photocraft-ui-egui --lib -- -D warnings
+
+  android-apk:
+    name: Build arm64-v8a APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27 & build-tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install host build tools & Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang libclang-dev pkg-config python3-pip
+          python3 -m pip install --break-system-packages pillow
+
+      - name: Install Rust toolchain & Android target
+        uses: dtolnay/rust-toolchain@master
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@cargo-ndk
+
+      - name: Cache Cargo, Gradle & asset checkouts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            target/aarch64-linux-android
+            craft-fonts
+            craft-i18n
+          key: android-arm64-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'apps/photocraft-android/Cargo.toml', 'rust-toolchain.toml', 'craft-i18n.rev') }}
+          restore-keys: |
+            android-arm64-${{ runner.os }}-
+
+      - name: Restore optional signing keystore from secrets
+        env:
+          ARTCRAFT_KEYSTORE_B64: ${{ secrets.ARTCRAFT_KEYSTORE_BASE64 }}
+          SECRET_KS_PASS: ${{ secrets.ARTCRAFT_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.ARTCRAFT_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.ARTCRAFT_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [[ -n "$ARTCRAFT_KEYSTORE_B64" ]]; then
+            mkdir -p keys
+            echo "$ARTCRAFT_KEYSTORE_B64" | base64 -d > keys/ci-release.jks
+            echo "ARTCRAFT_KEYSTORE=$PWD/keys/ci-release.jks" >> "$GITHUB_ENV"
+            echo "ARTCRAFT_KEYSTORE_PASSWORD=$SECRET_KS_PASS" >> "$GITHUB_ENV"
+            echo "ARTCRAFT_KEY_ALIAS=$SECRET_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "ARTCRAFT_KEY_PASSWORD=$SECRET_KEY_PASS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build Android APK
+        run: |
+          chmod +x android/build.sh
+          bash android/build.sh "${{ inputs.mode || 'release' }}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: photocraft-android-arm64-apk
+          path: output/*.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: output/*.apk
+          generate_release_notes: true

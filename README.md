@@ -11,12 +11,13 @@
   <img src="assets/app-icon/hicolor/256x256/apps/ai.storyteller.photocraft.png" width="128" height="128" alt="PhotoCraft icon: an engraved nine-tailed fox on a blue tile">
 </p>
 
-<h1 align="center">PhotoCraft</h1>
+<h1 align="center">PhotoCraft (Android-Optimized Fork)</h1>
 
 <p align="center">
   <b>Image editing; an open-source, clean-room reimplementation of Adobe Photoshop, rebuilt in pure Rust.</b><br>
   Layers, masks, adjustment layers, layer styles, type, vectors, brushes and real PSD files,<br>
-  in a native app written entirely in Rust. Open source, offline, and yours.
+  with native Android touch, stylus, Storage Access Framework, and mobile UI optimizations.<br>
+  <a href="ANDROID.md"><b>Android Features &amp; APK Build Guide &rarr;</b></a>
 </p>
 
 <p align="center">

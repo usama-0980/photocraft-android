@@ -2,7 +2,16 @@ use super::doc_textures::mip_count;
 use super::wgpu;
 
 /// Floor of the compositor's memory budget: enough for a viewport's pages of a dozen layers.
+#[cfg(target_os = "android")]
+pub const MIN_GPU_BUDGET: u64 = 128 << 20;
+#[cfg(not(target_os = "android"))]
 pub const MIN_GPU_BUDGET: u64 = 512 << 20;
+
+/// Assumed physical RAM when platform detection returns `None`.
+#[cfg(target_os = "android")]
+const ASSUMED_FALLBACK_RAM: u64 = 4 << 30;
+#[cfg(not(target_os = "android"))]
+const ASSUMED_FALLBACK_RAM: u64 = 16 << 30;
 
 /// Why a full refresh whose layer pages don't fit [`memory_budget`] (or GPU memory) goes to the
 /// CPU compositor.
@@ -25,9 +34,10 @@ pub fn memory_budget(allowance: u64, pixels: u64, ram: Option<u64>, vram: Option
     if fixed > 0 {
         return fixed.min(card).max(MIN_GPU_BUDGET);
     }
-    let ram = ram.unwrap_or(16 << 30);
+    let ram = ram.unwrap_or(ASSUMED_FALLBACK_RAM);
     let charged = if vram.is_some() { 0 } else { pixels };
-    allowance.saturating_sub(charged).min(ram / 4).min(card).max(MIN_GPU_BUDGET)
+    let ram_share = if cfg!(target_os = "android") { ram / 5 } else { ram / 4 };
+    allowance.saturating_sub(charged).min(ram_share).min(card).max(MIN_GPU_BUDGET)
 }
 
 /// The share of a discrete GPU's memory each of [`memory_budget`] and [`canvas_budget`] may
@@ -58,7 +68,9 @@ pub const DEFER_PX: u64 = 1 << 22;
 /// canvas at full resolution, so its size follows the declared canvas, not the layer pixels; a
 /// larger canvas is drawn on the (reduced) CPU canvas instead (#2934).
 pub fn canvas_budget(ram: Option<u64>, vram: Option<u64>) -> u64 {
-    (ram.unwrap_or(16 << 30) / 4).min(vram.map_or(u64::MAX, vram_share)).max(MIN_GPU_BUDGET)
+    let ram = ram.unwrap_or(ASSUMED_FALLBACK_RAM);
+    let ram_share = if cfg!(target_os = "android") { ram / 5 } else { ram / 4 };
+    ram_share.min(vram.map_or(u64::MAX, vram_share)).max(MIN_GPU_BUDGET)
 }
 
 /// GPU bytes of a display texture set for a `size` canvas in `tile`-sided tiles of `bpp` bytes

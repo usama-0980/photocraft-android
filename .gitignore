@@ -5,6 +5,7 @@ target/
 /dist
 /corpus
 /log
+/logs
 /secrets
 /temp
 /book/output
@@ -16,3 +17,13 @@ __pycache__/
 /.nightly-tools
 /.nightly-input
 /craft-i18n
+
+# Android build outputs, local signing keys, and generated Gradle/NDK artifacts.
+/build/
+/output/
+/keys/
+/apps/photocraft-android/jniLibs/
+/apps/photocraft-android/android/
+/apps/photocraft-android/res/
+/apps/photocraft-android/AndroidManifest.xml
+/apps/photocraft-android/.artcraft-gradle.properties

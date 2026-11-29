@@ -12,6 +12,7 @@ use super::{PhotocraftApp, brand};
 /// window's title bar and the caption buttons take its ends; with the system's frame it shows the content and no title.
 pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
     let title = title_text(app);
+    let mut mobile_clicks = crate::topbar_modifiers::QuickBarClicks::default();
     let out = TitleBar::new().show_titled(
         ui,
         Title::new(title),
@@ -22,8 +23,18 @@ pub fn title_bar(app: &mut PhotocraftApp, ui: &mut egui::Ui) {
                 crate::menus::menu_bar(app, ui);
             }
         },
-        |_, _| {},
+        |ui, _| {
+            if cfg!(target_os = "android") {
+                mobile_clicks = crate::topbar_modifiers::render_mobile_controls(ui);
+            }
+        },
     );
+    if mobile_clicks.undo {
+        let _ = crate::menus::invoke(app, ui.ctx(), "edit.undo", serde_json::json!({}));
+    }
+    if mobile_clicks.redo {
+        let _ = crate::menus::invoke(app, ui.ctx(), "edit.redo", serde_json::json!({}));
+    }
     // The bar never closes the window: File › Exit asks about unsaved work first.
     if out.close_requested {
         let _ = crate::menus::invoke(app, ui.ctx(), "file.exit", serde_json::json!({}));

@@ -261,6 +261,13 @@ impl PhotocraftApp {
     pub fn ctx(&self) -> &egui::Context {
         &self.ctx
     }
+
+    /// Switches the workspace to the mobile-first iconic-dock layout and persists it.
+    pub fn apply_mobile_workspace(&mut self) {
+        self.ui.docking = std::sync::Arc::new(crate::panels::registry::mobile_workspace());
+        self.session.prefs.edit(|prefs| prefs.workspace.auto_collapse_icon_panels = true);
+        crate::dock::persist(self);
+    }
 }
 
 impl eframe::App for PhotocraftApp {

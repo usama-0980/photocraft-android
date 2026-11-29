@@ -402,3 +402,29 @@ pub(crate) fn preset(name: &str) -> Workspace<String> {
 pub(crate) fn default_workspace() -> Workspace<String> {
     preset("Essentials")
 }
+
+/// Mobile-first workspace for Android phones and compact screens: keeps the tool strip on the
+/// left and collapses all Essential panels into a single iconic column on the right so the canvas
+/// fills most of the viewport, opening panels as auto-collapsing flyouts.
+pub(crate) fn mobile_workspace() -> Workspace<String> {
+    let toolbar = Column::new(vec![Group::new(vec![TOOLBAR.to_owned()], 0)]).with_steps(1);
+    let mobile_groups = ["layers", "color", "properties", "brushes", "history", "navigator"];
+    let icons = Column::new(mobile_groups.iter().map(|key| legacy_group(key)).collect()).with_iconic(true);
+    let canvas =
+        Node::split(Axis::Y, SplitSize::FixedSecond(TIMELINE_HEIGHT), Node::tabs(vec![CANVAS.to_owned()], 0), Node::tabs(vec!["timeline".to_owned()], 0));
+    let beside = Node::split(Axis::X, SplitSize::Ratio(0.88), canvas, Node::dock(DockEdge::End, vec![icons]));
+    let root = Node::split(Axis::X, SplitSize::FixedFirst(TOOLBAR_DOCK_WIDTH), Node::dock(DockEdge::Start, vec![toolbar]), beside);
+    let floating = PANELS
+        .iter()
+        .filter_map(|panel| panel.float_size.map(|size| (panel.id, size)))
+        .zip(1_u64..)
+        .map(|((id, size), window)| Floating::single(window, vec![id.to_owned()], 0, float_rect(id, size)))
+        .collect();
+    let shown = preset_panels("Essentials");
+    let closes = PANELS.iter().map(|panel| panel.id).filter(|id| !shown.contains(id)).map(|id| Action::close(id.to_owned()));
+    let mut workspace = Workspace::new(Layout::new(Some(root), floating));
+    if workspace.apply_all(closes, false, |panel: &String| permissions(panel)).is_err() {
+        workspace = Workspace::new(full_layout());
+    }
+    workspace
+}

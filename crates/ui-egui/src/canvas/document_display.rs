@@ -152,7 +152,7 @@ pub(crate) fn navigation(app: &PhotocraftApp) -> NavigationOptions {
     options.flick_panning = p.tools.enable_flick_panning;
     options.overscroll = p.tools.overscroll;
     options.pinch_zooms = p.enhanced_controls.zoom_with_trackpad_pinch;
-    options.trackpad_rotate = p.enhanced_controls.rotate_view_with_trackpad;
+    options.trackpad_rotate = p.enhanced_controls.rotate_view_with_trackpad || (cfg!(target_os = "android") && p.enhanced_controls.touch_gestures);
     options.touch_gestures = p.enhanced_controls.touch_gestures;
     options
 }

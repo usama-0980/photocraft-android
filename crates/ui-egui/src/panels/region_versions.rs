@@ -94,7 +94,8 @@ pub(crate) fn toolbar(app: &PhotocraftApp) -> u64 {
 pub(crate) fn title_bar(app: &PhotocraftApp) -> u64 {
     let (gate, _) = crate::menus::menu_gate(app);
     let keys = (gate.modal, gate.recording_shortcut);
-    version(app, (super::title_bar::title_text(app), crate::i18n::current().code(), app.services.native_menu.is_none(), keys))
+    let mobile_bits = if cfg!(target_os = "android") { crate::topbar_modifiers::version_bits() } else { 0 };
+    version(app, (super::title_bar::title_text(app), crate::i18n::current().code(), app.services.native_menu.is_none(), keys, mobile_bits))
 }
 
 /// The version of panel `id`'s body. The Navigator shows the active view and the adjustment preview its picture

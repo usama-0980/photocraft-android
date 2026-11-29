@@ -116,5 +116,13 @@ pub fn device_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
 pub(super) fn device_limits_for(backend: wgpu::Backend, supported: wgpu::Limits) -> wgpu::Limits {
     let base = if backend == wgpu::Backend::Gl { wgpu::Limits::downlevel_webgl2_defaults() } else { wgpu::Limits::default() };
     let base = base.or_worse_values_from(&supported);
-    wgpu::Limits { max_texture_dimension_2d: supported.max_texture_dimension_2d, max_buffer_size: supported.max_buffer_size, ..base }
+    if cfg!(target_os = "android") {
+        wgpu::Limits {
+            max_texture_dimension_2d: supported.max_texture_dimension_2d.min(8192),
+            max_buffer_size: supported.max_buffer_size.min(256 << 20),
+            ..base
+        }
+    } else {
+        wgpu::Limits { max_texture_dimension_2d: supported.max_texture_dimension_2d, max_buffer_size: supported.max_buffer_size, ..base }
+    }
 }

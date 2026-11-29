@@ -1202,8 +1202,13 @@ pub fn apply(ctx: &egui::Context, theme: &AppTheme) {
         ]
         .into();
         s.spacing.item_spacing = egui::vec2(8.0, 6.0);
-        s.spacing.button_padding = egui::vec2(10.0, 4.0);
-        s.spacing.interact_size = egui::vec2(24.0, 24.0);
+        if cfg!(target_os = "android") {
+            s.spacing.button_padding = egui::vec2(10.0, 6.0);
+            s.spacing.interact_size = egui::vec2(32.0, 32.0);
+        } else {
+            s.spacing.button_padding = egui::vec2(10.0, 4.0);
+            s.spacing.interact_size = egui::vec2(24.0, 24.0);
+        }
         s.spacing.slider_width = 150.0;
         s.spacing.combo_width = 120.0;
         s.spacing.menu_margin = egui::Margin::same(6);
@@ -1218,7 +1223,7 @@ pub fn apply(ctx: &egui::Context, theme: &AppTheme) {
         if scroll.floating {
             scroll.interact_handle_opacity = 1.0;
             scroll.interact_background_opacity = 0.4;
-            scroll.floating_width = 4.0;
+            scroll.floating_width = if cfg!(target_os = "android") { 8.0 } else { 4.0 };
         }
         s.spacing.scroll = scroll;
         s.spacing.tooltip_width = 280.0;

@@ -63,6 +63,7 @@ pub mod texel_guard;
 pub mod theme;
 pub mod tone;
 pub(crate) mod tool_memory;
+pub mod topbar_modifiers;
 pub mod updates_ui;
 
 use std::collections::HashMap;

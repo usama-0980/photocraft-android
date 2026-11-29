@@ -347,7 +347,41 @@ opt-level = "z"
 [profile.wasm-release.package.photocraft-paint]
 opt-level = 3
 
-# Keep the complete egui family and native event bridge on reviewed fork commits.
+# Optimized release profile for Android arm64 APK builds: keeps hot raster/GPU/UI paths
+# fast while trimming binary size and link memory on cold format/shader translation crates.
+[profile.android-release]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+strip = "symbols"
+
+[profile.android-release.package.photocraft-raster]
+opt-level = 3
+[profile.android-release.package.photocraft-compose]
+opt-level = 3
+[profile.android-release.package.photocraft-algo]
+opt-level = 3
+[profile.android-release.package.photocraft-paint]
+opt-level = 3
+[profile.android-release.package.photocraft-color]
+opt-level = 3
+[profile.android-release.package.photocraft-gpu]
+opt-level = 3
+[profile.android-release.package.photocraft-ui-egui]
+opt-level = 3
+[profile.android-release.package.craft-psd]
+opt-level = "s"
+[profile.android-release.package.craft-affinity]
+opt-level = "s"
+[profile.android-release.package.photocraft-format]
+opt-level = "s"
+[profile.android-release.package.usvg]
+opt-level = "s"
+[profile.android-release.package.naga]
+opt-level = "s"
+
+# Keep the complete egui family and native event bridge on reviewed fork commits,
+# with Android runtime fixes vendored locally in vendor/.
 
 [patch.crates-io]
 krilla = { git = "https://github.com/storytold/craft-libs", rev = "af4e8181e69dd26d6f3537b881dd78ec466d374d" }
@@ -365,8 +399,8 @@ emath = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1
 epaint = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 epaint_default_fonts = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 egui = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
-egui-winit = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
-egui-wgpu = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
+egui-winit = { path = "vendor/egui-winit" }
+egui-wgpu = { path = "vendor/egui-wgpu" }
 egui_glow = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 egui_extras = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 egui_kittest = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
@@ -374,4 +408,13 @@ egui_system_font_provider = { git = "https://github.com/storytold/egui.git", rev
 eframe = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "932a73b28560acb1a695533307b2cd0d66a42081" }
-winit = { git = "https://github.com/storytold/winit.git", rev = "f8b490f135ea439dd31aae100bb5591c63cb076f" }
+winit = { path = "vendor/winit" }
+android-activity = { path = "vendor/android-activity" }
+rfd = { path = "vendor/rfd" }
+arboard = { path = "vendor/arboard" }
+sys-locale = { path = "vendor/sys-locale" }
+rustls-platform-verifier = { path = "vendor/rustls-platform-verifier" }
+
+[patch."https://github.com/storytold/egui.git"]
+egui-winit = { path = "vendor/egui-winit" }
+egui-wgpu = { path = "vendor/egui-wgpu" }

@@ -34,7 +34,7 @@ impl SystemMemory {
 
 /// Measures [`SystemMemory`] from the platform provider.
 pub fn current() -> SystemMemory {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         linux::snapshot()
     }
@@ -46,7 +46,7 @@ pub fn current() -> SystemMemory {
     {
         macos_mem::snapshot()
     }
-    #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+    #[cfg(not(any(target_os = "linux", target_os = "android", windows, target_os = "macos")))]
     {
         fallback_mem::snapshot()
     }
@@ -57,17 +57,17 @@ pub fn current() -> SystemMemory {
 /// memory cgroup). Elsewhere `None`: Windows refuses an allocation past its commit limit, which
 /// the importers already report as an error, and macOS pages to disk as it needs.
 pub fn available_with_swap() -> Option<u64> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         linux::available()
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         None
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub(super) mod linux {
     use super::SystemMemory;
     use std::path::{Path, PathBuf};
@@ -152,7 +152,15 @@ pub(super) mod linux {
         let (cgroup_ram, cgroup_swap) = match cgroup_limits(proc_root, sys_root) {
             CgroupLimits::NotConstrained => (None, None),
             CgroupLimits::Limited { ram, swap } => (ram, swap),
-            CgroupLimits::Unreadable => return SystemMemory { available_ram: Some(0), swap_free: Some(0), commit_headroom: None, constraint_unreadable: true },
+            CgroupLimits::Unreadable => {
+                // On Android, SELinux blocks app access to /sys/fs/cgroup while /proc/meminfo
+                // remains readable; fall back to MemAvailable instead of reporting 0 bytes free.
+                if cfg!(target_os = "android") && host_ram.is_some() {
+                    (None, None)
+                } else {
+                    return SystemMemory { available_ram: Some(0), swap_free: Some(0), commit_headroom: None, constraint_unreadable: true };
+                }
+            }
         };
 
         let available_ram = match (host_ram, cgroup_ram) {
@@ -803,7 +811,7 @@ mod macos_mem {
     }
 }
 
-#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+#[cfg(not(any(target_os = "linux", target_os = "android", windows, target_os = "macos")))]
 mod fallback_mem {
     use super::SystemMemory;
 
