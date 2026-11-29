@@ -35,6 +35,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.100.0"
           components: clippy
 
       - name: Cache Cargo registry & target
@@ -88,10 +89,13 @@ jobs:
       - name: Install Rust toolchain & Android target
         uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.100.0"
           targets: aarch64-linux-android
 
       - name: Install cargo-ndk
-        uses: taiki-e/install-action@cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
 
       - name: Cache Cargo, Gradle & asset checkouts
         uses: actions/cache@v4
